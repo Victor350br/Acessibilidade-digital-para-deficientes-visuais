@@ -5,6 +5,9 @@ import main.java.model.Beep;
 import main.java.model.Configuracao;
 import main.java.model.PosicaoMouse;
 import java.awt.Toolkit;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class AcessibilidadeController {
     private mainTela view;
@@ -12,41 +15,41 @@ public class AcessibilidadeController {
     private Beep beepModel;
     private PosicaoMouse mouseModel;
     
-    private Thread monitorThread;
-    // 'volatile' garante leitura/escrita segura da variável entre a thread principal e a thread de monitoramento
-    private volatile boolean executandoMonitoramento = false; 
+   
+    private ScheduledExecutorService executorMonitoramento;
+    private final int alturaTela;
 
     public AcessibilidadeController(mainTela view, Configuracao config, Beep beepModel, PosicaoMouse mouseModel) {
         this.view = view;
         this.config = config;
         this.beepModel = beepModel;
         this.mouseModel = mouseModel;
+        this.alturaTela = Toolkit.getDefaultToolkit().getScreenSize().height;
         
-        inicializarEventos();
         sincronizarViewComModel();
+        inicializarEventos();
+    }
+
+    private void sincronizarViewComModel() {
+        // inicializa a view com os valores padrão definidos no Model
+        view.getCheckBox_beepEmition().setSelected(config.isEmissaoSonora());
+        view.getCheckBox_localMouse().setSelected(config.isLocalizacaoMouse());
+        view.getVolume_slide().setValue((int) config.getVolumeBeep());
+        view.getSlider_volumeVoz().setValue((int) config.getVolumeVoz()); // NOVO
+        view.getComboBox_vozes().setSelectedIndex(config.getNarrador() - 1); // NOVO
+        
+        avaliarEstadoMonitoramento();
     }
 
     private void inicializarEventos() {
         view.getCheckBox_beepEmition().addActionListener(e -> {
-            boolean ativo = view.getCheckBox_beepEmition().isSelected();
-            config.setEmissaoSonora(ativo);
-            
-            if (ativo && config.isLocalizacaoMouse()) {
-                iniciarMonitoramentoSonoro();
-            } else {
-                pararMonitoramentoSonoro();
-            }
+            config.setEmissaoSonora(view.getCheckBox_beepEmition().isSelected());
+            avaliarEstadoMonitoramento();
         });
 
         view.getCheckBox_localMouse().addActionListener(e -> {
-            boolean ativo = view.getCheckBox_localMouse().isSelected();
-            config.setLocalizacaoMouse(ativo);
-            
-            if (ativo && config.isEmissaoSonora()) {
-                iniciarMonitoramentoSonoro();
-            } else {
-                pararMonitoramentoSonoro();
-            }
+            config.setLocalizacaoMouse(view.getCheckBox_localMouse().isSelected());
+            avaliarEstadoMonitoramento();
         });
 
         view.getVolume_slide().addChangeListener(e -> {
@@ -54,49 +57,43 @@ public class AcessibilidadeController {
             config.setVolumeBeep(novoVolume);
             beepModel.setVolume(novoVolume);
         });
+
+        // NOVOS LISTENERS
+        view.getSlider_volumeVoz().addChangeListener(e -> {
+            config.setVolumeVoz(view.getSlider_volumeVoz().getValue());
+        });
+
+        view.getComboBox_vozes().addActionListener(e -> {
+            config.setNarrador(view.getComboBox_vozes().getSelectedIndex() + 1);
+        });
     }
 
-    private void sincronizarViewComModel() {
-        view.getCheckBox_beepEmition().setSelected(config.isEmissaoSonora());
-        view.getCheckBox_localMouse().setSelected(config.isLocalizacaoMouse());
-        view.getVolume_slide().setValue((int) config.getVolumeBeep());
-        
+    private void avaliarEstadoMonitoramento() {
         if (config.isEmissaoSonora() && config.isLocalizacaoMouse()) {
             iniciarMonitoramentoSonoro();
+        } else {
+            pararMonitoramentoSonoro();
         }
     }
 
-    public void iniciarMonitoramentoSonoro() {
-        if (executandoMonitoramento) return;
-        
-        executandoMonitoramento = true;
-        int alturaTela = Toolkit.getDefaultToolkit().getScreenSize().height;
+    private synchronized void iniciarMonitoramentoSonoro() {
+       
+        if (executorMonitoramento != null && !executorMonitoramento.isShutdown()) {
+            return;
+        }
 
-        monitorThread = new Thread(() -> {
-            while (executandoMonitoramento) {
-                if (config.isLocalizacaoMouse() && config.isEmissaoSonora()) {
-                    mouseModel.atualizar();
-                    beepModel.atualizarFrequencia(mouseModel, alturaTela);
-                    beepModel.emitir();
-                }
-                
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        });
-        
-        monitorThread.setDaemon(true); 
-        monitorThread.start();
+        executorMonitoramento = Executors.newSingleThreadScheduledExecutor();
+        executorMonitoramento.scheduleAtFixedRate(() -> {
+            mouseModel.atualizar();
+            beepModel.atualizarFrequencia(mouseModel, alturaTela);
+            beepModel.emitir();
+        }, 0, 50, TimeUnit.MILLISECONDS); 
+         
     }
 
-    public void pararMonitoramentoSonoro() {
-        executandoMonitoramento = false;
-        if (monitorThread != null) {
-            monitorThread.interrupt();
+    private synchronized void pararMonitoramentoSonoro() {
+        if (executorMonitoramento != null && !executorMonitoramento.isShutdown()) {
+            executorMonitoramento.shutdownNow();
         }
     }
 }
