@@ -1,10 +1,12 @@
-package main.java.controller;
+package com.mycompany.digital_acess_project.controller;
 
 import UI.mainTela;
-import main.java.model.Beep;
-import main.java.model.Configuracao;
-import main.java.model.PosicaoMouse;
+import com.mycompany.digital_acess_project.dao.ConfiguracaoDAO;
+import com.mycompany.digital_acess_project.model.Beep;
+import com.mycompany.digital_acess_project.model.Configuracao;
+import com.mycompany.digital_acess_project.model.PosicaoMouse;
 import java.awt.Toolkit;
+import java.sql.SQLException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -14,16 +16,20 @@ public class AcessibilidadeController {
     private Configuracao config;
     private Beep beepModel;
     private PosicaoMouse mouseModel;
+    private final ConfiguracaoDAO configuracaoDAO;
     
    
     private ScheduledExecutorService executorMonitoramento;
     private final int alturaTela;
 
-    public AcessibilidadeController(mainTela view, Configuracao config, Beep beepModel, PosicaoMouse mouseModel) {
+    public AcessibilidadeController(mainTela view, Configuracao config,
+                                    Beep beepModel, PosicaoMouse mouseModel,
+                                    ConfiguracaoDAO configuracaoDAO) {
         this.view = view;
         this.config = config;
         this.beepModel = beepModel;
         this.mouseModel = mouseModel;
+        this.configuracaoDAO = configuracaoDAO;
         this.alturaTela = Toolkit.getDefaultToolkit().getScreenSize().height;
         
         sincronizarViewComModel();
@@ -33,11 +39,9 @@ public class AcessibilidadeController {
     private void sincronizarViewComModel() {
         // inicializa a view com os valores padrão definidos no Model
         view.getCheckBox_beepEmition().setSelected(config.isEmissaoSonora());
-        view.getCheckBox_localMouse().setSelected(config.isLocalizacaoMouse());
-        view.getVolume_slide().setValue((int) config.getVolumeBeep());
-        view.getSlider_volumeVoz().setValue((int) config.getVolumeVoz()); // NOVO
-        view.getComboBox_vozes().setSelectedIndex(config.getNarrador() - 1); // NOVO
-        
+        view.getCheckBox_localMouse().setSelected(config.isRastreadorAtivo());
+        view.getVolume_slide().setValue(config.getVolumeBeep());
+        view.getSlider_volumeVoz().setValue(config.getVolumeVoz());
         avaliarEstadoMonitoramento();
     }
 
@@ -48,28 +52,44 @@ public class AcessibilidadeController {
         });
 
         view.getCheckBox_localMouse().addActionListener(e -> {
-            config.setLocalizacaoMouse(view.getCheckBox_localMouse().isSelected());
+            config.setRastreadorAtivo(view.getCheckBox_localMouse().isSelected());
+            salvarConfiguracao();
             avaliarEstadoMonitoramento();
         });
 
         view.getVolume_slide().addChangeListener(e -> {
-            double novoVolume = view.getVolume_slide().getValue();
+            int novoVolume = view.getVolume_slide().getValue();
             config.setVolumeBeep(novoVolume);
             beepModel.setVolume(novoVolume);
+            if (!view.getVolume_slide().getValueIsAdjusting()) {
+                salvarConfiguracao();
+            }
         });
 
-        // NOVOS LISTENERS
         view.getSlider_volumeVoz().addChangeListener(e -> {
             config.setVolumeVoz(view.getSlider_volumeVoz().getValue());
-        });
-
-        view.getComboBox_vozes().addActionListener(e -> {
-            config.setNarrador(view.getComboBox_vozes().getSelectedIndex() + 1);
+            if (!view.getSlider_volumeVoz().getValueIsAdjusting()) {
+                salvarConfiguracao();
+            }
         });
     }
 
+    private void salvarConfiguracao() {
+        try {
+            configuracaoDAO.salvar(config);
+        } catch (SQLException e) {
+            javax.swing.JOptionPane.showMessageDialog(
+                    view,
+                    "Nao foi possivel salvar a configuracao no banco. SQLState: "
+                            + e.getSQLState(),
+                    "Erro ao salvar configuracao",
+                    javax.swing.JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
     private void avaliarEstadoMonitoramento() {
-        if (config.isEmissaoSonora() && config.isLocalizacaoMouse()) {
+        if (config.isEmissaoSonora() && config.isRastreadorAtivo()) {
             iniciarMonitoramentoSonoro();
         } else {
             pararMonitoramentoSonoro();
@@ -95,5 +115,6 @@ public class AcessibilidadeController {
         if (executorMonitoramento != null && !executorMonitoramento.isShutdown()) {
             executorMonitoramento.shutdownNow();
         }
+        beepModel.parar();
     }
 }

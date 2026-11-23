@@ -1,4 +1,4 @@
-package main.java.model;
+package com.mycompany.digital_acess_project.model;
 
 import java.awt.MouseInfo;
 import java.awt.Point;
