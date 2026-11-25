@@ -18,7 +18,7 @@ Aplicação desktop em Java (arquitetura MVC) para auxiliar pessoas com deficiê
 A aplicação inicia operando em memória automaticamente, sem precisar configurar o PostgreSQL:
 
 ```bash
-git clone <URL_DO_REPOSITORIO>
+git clone https://github.com/Victor350br/Acessibilidade-digital-para-deficientes-visuais.git
 cd Acessibilidade-digital-para-deficientes-visuais
 git checkout gabriel-branch
 cd digital_acess_project
