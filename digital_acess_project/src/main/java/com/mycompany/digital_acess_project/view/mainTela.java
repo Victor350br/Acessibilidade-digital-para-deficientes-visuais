@@ -2,7 +2,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
  */
-package UI;
+package com.mycompany.digital_acess_project.view;
 
 /**
  *
@@ -197,4 +197,32 @@ public class mainTela extends javax.swing.JFrame {
     private javax.swing.JSlider jSlider1;
     private javax.swing.JSlider volume_slide;
     // End of variables declaration//GEN-END:variables
+    // End of variables declaration//GEN-END:variables
+
+    public javax.swing.JCheckBox getCheckBox_beepEmition() {
+        return CheckBox_beepEmition;
+    }
+
+    public javax.swing.JCheckBox getCheckBox_localMouse() {
+        return CheckBox_localMouse;
+    }
+
+    public javax.swing.JSlider getVolume_slide() {
+        return volume_slide;
+    }
+
+    public javax.swing.JSlider getSlider_volumeVoz() {
+        return jSlider1;
+    }
+
+    public javax.swing.JComboBox<String> getVozes_button() {
+        return Vozes_button;
+    }
+    public javax.swing.JButton getBtnConfiguracoes() {
+        return jButton1;
+    }
+
+    public javax.swing.JLabel getLabelDescription() {
+        return Label_description;
+    }
 }
