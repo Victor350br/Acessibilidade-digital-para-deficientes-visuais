@@ -3,7 +3,6 @@ package com.mycompany.digital_acess_project;
 import com.mycompany.digital_acess_project.controller.AcessibilidadeController;
 import com.mycompany.digital_acess_project.dao.AtalhoGlobalDAO;
 import com.mycompany.digital_acess_project.dao.ConfiguracaoDAO;
-import com.mycompany.digital_acess_project.dao.TipoElementoInterfaceDAO;
 import com.mycompany.digital_acess_project.model.Beep;
 import com.mycompany.digital_acess_project.model.Configuracao;
 import com.mycompany.digital_acess_project.model.PosicaoMouse;
@@ -21,7 +20,6 @@ public class Digital_acess_project {
 
             ConfiguracaoDAO configuracaoDAO = new ConfiguracaoDAO();
             AtalhoGlobalDAO atalhoGlobalDAO = new AtalhoGlobalDAO();
-            TipoElementoInterfaceDAO tipoElementoDAO = new TipoElementoInterfaceDAO();
 
             mainTela tela = new mainTela();
             new AcessibilidadeController(
@@ -30,8 +28,7 @@ public class Digital_acess_project {
                     beepModel,
                     mouseModel,
                     configuracaoDAO,
-                    atalhoGlobalDAO,
-                    tipoElementoDAO
+                    atalhoGlobalDAO
             );
 
             tela.setVisible(true);

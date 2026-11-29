@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Executar assistente de acessibilidade",
+            "request": "launch",
+            "mainClass": "com.mycompany.digital_acess_project.Digital_acess_project",
+            "projectName": "digital_acess_project",
+            "cwd": "${workspaceFolder}/digital_acess_project",
+            "preLaunchTask": "Compilar assistente"
+        }
+    ]
+}

@@ -23,4 +23,7 @@
 hs_err_pid*
 replay_pid*
 target/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json

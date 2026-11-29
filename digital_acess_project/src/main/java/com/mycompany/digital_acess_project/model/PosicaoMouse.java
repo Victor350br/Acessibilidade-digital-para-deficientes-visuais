@@ -2,11 +2,14 @@ package com.mycompany.digital_acess_project.model;
 
 import java.awt.MouseInfo;
 import java.awt.Point;
+import java.awt.PointerInfo;
+import java.awt.Rectangle;
 
 public class PosicaoMouse {
 
     private int x;
     private int y;
+    private Rectangle area;
 
     public PosicaoMouse() {
         atualizar();
@@ -23,10 +26,19 @@ public class PosicaoMouse {
      */
     public void atualizar() {
 
-        Point posicao = MouseInfo.getPointerInfo().getLocation();
+        PointerInfo ponteiro = MouseInfo.getPointerInfo();
+        if (ponteiro == null) {
+            area = null;
+            return;
+        }
+        Point posicao = ponteiro.getLocation();
+        area = ponteiro.getDevice().getDefaultConfiguration().getBounds();
+        x = posicao.x;
+        y = posicao.y;
+    }
 
-        this.x = (int) posicao.getX();
-        this.y = (int) posicao.getY();
+    public Rectangle getArea() {
+        return area;
     }
 
     public int getX() {

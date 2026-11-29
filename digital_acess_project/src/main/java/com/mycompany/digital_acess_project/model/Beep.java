@@ -1,23 +1,27 @@
 package com.mycompany.digital_acess_project.model;
 
+import java.awt.Rectangle;
+import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.SourceDataLine;
 
-/** Gera o sinal sonoro estéreo usado para indicar a posição (X, Y) do mouse. */
+/** Reproduz os sinais do assistente em uma saída estéreo compartilhada. */
 public class Beep {
+    private static final int TAXA_AMOSTRAGEM = SomOrientacao.TAXA_AMOSTRAGEM;
+    private static final AudioFormat FORMATO = new AudioFormat(TAXA_AMOSTRAGEM, 16, 2, true, false);
+    private static final int BLOCO_ORIENTACAO = TAXA_AMOSTRAGEM / 100;
+    private static final int BYTES_POR_BLOCO = BLOCO_ORIENTACAO * FORMATO.getFrameSize();
+    private static final int FILA_ORIENTACAO = 4 * BYTES_POR_BLOCO;
 
-    private static final float TAXA_AMOSTRAGEM = 44100f;
-    private static final int AMOSTRAS_POR_CICLO = 2205; // 50 ms
-    // 2 canais (Estéreo: Esquerdo e Direito)
-    private static final AudioFormat FORMATO = new AudioFormat(
-            TAXA_AMOSTRAGEM, 16, 2, true, false);
-
+    private final SomOrientacao orientacao = new SomOrientacao();
     private double frequencia = 800;
-    private double panEstereo = 0.0; // -1.0 (Esquerda) a +1.0 (Direita)
+    private double panEstereo;
+    private double proporcaoVertical = 0.5;
     private double volume;
     private SourceDataLine linha;
+    private long tentarApos;
 
     public Beep(double volume) {
         setVolume(volume);
@@ -25,95 +29,135 @@ public class Beep {
 
     public synchronized void atualizarFrequencia(PosicaoMouse posicao, int larguraTela, int alturaTela) {
         if (alturaTela > 0) {
-            double proporcaoY = Math.max(0, Math.min(1, (double) posicao.getY() / alturaTela));
-            frequencia = 1200 - proporcaoY * 800; // 1200 Hz (topo) até 400 Hz (base)
+            proporcaoVertical = Math.clamp((double) posicao.getY() / alturaTela, 0, 1);
+            frequencia = 1200 - proporcaoVertical * 800;
         }
         if (larguraTela > 0) {
-            double proporcaoX = Math.max(0, Math.min(1, (double) posicao.getX() / larguraTela));
-            panEstereo = (proporcaoX * 2.0) - 1.0; // Mapeia [0..1] para [-1.0..+1.0]
+            double proporcaoX = Math.clamp((double) posicao.getX() / larguraTela, 0, 1);
+            panEstereo = proporcaoX * 2 - 1;
         }
     }
 
-    // Mantido por compatibilidade caso algum teste antigo chame com 2 parâmetros
+    public synchronized void atualizarFrequencia(PosicaoMouse posicao, Rectangle area) {
+        atualizarFrequencia(new PosicaoMouse(posicao.getX() - area.x, posicao.getY() - area.y),
+                Math.max(1, area.width - 1), Math.max(1, area.height - 1));
+    }
+
     public synchronized void atualizarFrequencia(PosicaoMouse posicao, int alturaTela) {
         atualizarFrequencia(posicao, 0, alturaTela);
     }
 
-    /** Escreve um bloco curto estéreo na linha aberta. */
     public synchronized boolean emitir() {
-        if (volume <= 0) {
-            return false;
+        if (volume <= 0 || !preparar()) return false;
+        int capacidade = linha.getBufferSize();
+        int disponivel = linha.available();
+        int naFila = capacidade - disponivel;
+        // Completa uma fila curta de áudio para cobrir a variação do intervalo de agendamento.
+        while (naFila < FILA_ORIENTACAO && disponivel >= BYTES_POR_BLOCO) {
+            var estereo = orientacao.renderizar(frequencia, panEstereo, proporcaoVertical, BLOCO_ORIENTACAO);
+            if (!reproduzir(estereo[0], estereo[1], 0.19)) return false;
+            naFila += BYTES_POR_BLOCO;
+            disponivel -= BYTES_POR_BLOCO;
         }
-        try {
-            if (linha == null || !linha.isOpen()) {
-                linha = AudioSystem.getSourceDataLine(FORMATO);
-                // 4 bytes por frame (2 bytes canal esquerdo + 2 bytes canal direito)
-                linha.open(FORMATO, AMOSTRAS_POR_CICLO * 4 * 2);
-                linha.start();
-            }
+        return true;
+    }
 
-            byte[] dados = new byte[AMOSTRAS_POR_CICLO * 4];
-            double amplitudeBase = Short.MAX_VALUE * 0.5 * (volume / 100.0);
+    public synchronized void encerrarOrientacao() {
+        var estereo = orientacao.encerrar();
+        if (estereo != null && linha != null) reproduzir(estereo[0], estereo[1], 0.19);
+    }
 
-            // Cálculo de ganho estéreo (Constant Power / Linear balance)
-            double ganhoEsquerdo = Math.min(1.0, 1.0 - panEstereo);
-            double ganhoDireito = Math.min(1.0, 1.0 + panEstereo);
+    public synchronized void emitirConfirmacao(double frequencia, int duracaoMs) {
+        emitirTom(frequencia, duracaoMs, 0.35);
+    }
 
-            for (int i = 0; i < AMOSTRAS_POR_CICLO; i++) {
-                double onda = Math.sin(2 * Math.PI * frequencia * i / TAXA_AMOSTRAGEM) * amplitudeBase;
+    public synchronized void emitirElemento(ElementoDetectado.Tipo tipo) {
+        var estereo = SomElemento.gerar(tipo, frequencia, panEstereo, proporcaoVertical);
+        reproduzir(estereo[0], estereo[1], 0.32);
+    }
 
-                short amostraEsq = (short) (onda * ganhoEsquerdo);
-                short amostraDir = (short) (onda * ganhoDireito);
+    public synchronized int intervaloElementoMs() {
+        return SomElemento.intervaloMs(panEstereo);
+    }
 
-                int idx = i * 4;
-                // Canal Esquerdo (Little Endian)
-                dados[idx] = (byte) (amostraEsq & 0xff);
-                dados[idx + 1] = (byte) ((amostraEsq >>> 8) & 0xff);
-                // Canal Direito (Little Endian)
-                dados[idx + 2] = (byte) (amostraDir & 0xff);
-                dados[idx + 3] = (byte) ((amostraDir >>> 8) & 0xff);
-            }
-            linha.write(dados, 0, dados.length);
-            return true;
-        } catch (LineUnavailableException | IllegalArgumentException e) {
-            System.err.println("Nao foi possivel iniciar o audio do beep: " + e);
-            parar();
-            return false;
-        }
+    public synchronized void interromperPulso() {
+        orientacao.reiniciar();
+        if (linha != null) linha.flush();
     }
 
     public synchronized void parar() {
+        orientacao.reiniciar();
         if (linha != null) {
-            if (linha.isOpen()) {
-                linha.stop();
-                linha.flush();
-            }
+            linha.stop();
+            linha.flush();
             linha.close();
             linha = null;
         }
     }
-    /** Emite um pulso curto de confirmacao (ex: 1000Hz ao ativar, 450Hz ao desativar). */
-    public synchronized void emitirConfirmacao(double freqConfirmacao, int duracaoMs) {
-        double vol = volume > 0 ? volume : 50;
-        int numAmostras = (int) ((TAXA_AMOSTRAGEM * duracaoMs) / 1000.0);
-        try (SourceDataLine linhaConf = AudioSystem.getSourceDataLine(FORMATO)) {
-            linhaConf.open(FORMATO);
-            linhaConf.start();
-            byte[] dados = new byte[numAmostras * 4];
-            double amplitude = Short.MAX_VALUE * 0.5 * (vol / 100.0);
-            for (int i = 0; i < numAmostras; i++) {
-                short amostra = (short) (Math.sin(2 * Math.PI * freqConfirmacao * i / TAXA_AMOSTRAGEM) * amplitude);
-                int idx = i * 4;
-                dados[idx] = (byte) (amostra & 0xff);
-                dados[idx + 1] = (byte) ((amostra >>> 8) & 0xff);
-                dados[idx + 2] = (byte) (amostra & 0xff);
-                dados[idx + 3] = (byte) ((amostra >>> 8) & 0xff);
-            }
-            linhaConf.write(dados, 0, dados.length);
-            linhaConf.drain();
-        } catch (LineUnavailableException e) {
-            System.err.println("Erro ao emitir confirmacao sonora: " + e.getMessage());
+
+    private void emitirTom(double hz, int ms, double nivel) {
+        if (volume <= 0 || indisponivel()) return;
+        double[] pulso = new double[TAXA_AMOSTRAGEM * ms / 1000];
+        for (int i = 0; i < pulso.length; i++) {
+            pulso[i] = Math.sin(2 * Math.PI * hz * i / TAXA_AMOSTRAGEM) * envelope(i, pulso.length);
         }
+        reproduzir(pulso, pulso, nivel);
+    }
+
+    private static double envelope(int amostra, int tamanho) {
+        return Math.clamp(Math.min(amostra / 264.0, (tamanho - 1 - amostra) / 440.0), 0, 1);
+    }
+
+    private boolean reproduzir(double[] esquerda, double[] direita, double nivel) {
+        if (volume <= 0 || !preparar()) return false;
+        try {
+            byte[] dados = new byte[esquerda.length * FORMATO.getFrameSize()];
+            if (linha.available() < dados.length) return false;
+            double ganho = nivel * volume / 100.0;
+            for (int i = 0; i < esquerda.length; i++) {
+                escreverAmostra(dados, i * 4, esquerda[i] * ganho);
+                escreverAmostra(dados, i * 4 + 2, direita[i] * ganho);
+            }
+            return linha.write(dados, 0, dados.length) == dados.length;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            aguardarDispositivo(e);
+            return false;
+        }
+    }
+
+    public synchronized boolean preparar() {
+        if (indisponivel()) return false;
+        if (linha != null && linha.isOpen()) return true;
+        if (linha != null) parar();
+        try {
+            linha = AudioSystem.getSourceDataLine(FORMATO);
+            linha.open(FORMATO, 8192 * FORMATO.getFrameSize());
+            linha.start();
+            orientacao.renderizar(frequencia, panEstereo, proporcaoVertical, BLOCO_ORIENTACAO);
+            orientacao.reiniciar();
+            byte[] silencio = new byte[FORMATO.getFrameSize()];
+            linha.write(silencio, 0, silencio.length);
+            return true;
+        } catch (LineUnavailableException | IllegalArgumentException e) {
+            aguardarDispositivo(e);
+            return false;
+        }
+    }
+
+    private void aguardarDispositivo(Exception e) {
+        parar();
+        tentarApos = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+        System.err.println("Saída de áudio indisponível: " + e.getMessage());
+    }
+
+    private boolean indisponivel() {
+        return tentarApos != 0 && System.nanoTime() - tentarApos < 0;
+    }
+
+    private static void escreverAmostra(byte[] pcm, int indice, double valor) {
+        int amostra = (int) (Math.clamp(valor, -1, 1) * Short.MAX_VALUE);
+        pcm[indice] = (byte) amostra;
+        pcm[indice + 1] = (byte) (amostra >> 8);
     }
 
     public synchronized double getFrequencia() {
@@ -132,6 +176,7 @@ public class Beep {
         if (Double.isNaN(volume) || volume < 0 || volume > 100) {
             throw new IllegalArgumentException("O volume deve estar entre 0 e 100.");
         }
+        if (volume == 0 && this.volume > 0) interromperPulso();
         this.volume = volume;
     }
 }
