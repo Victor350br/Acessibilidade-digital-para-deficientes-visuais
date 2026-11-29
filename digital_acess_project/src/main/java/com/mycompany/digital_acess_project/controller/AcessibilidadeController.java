@@ -216,7 +216,7 @@ public class AcessibilidadeController {
         }
         if (com.mycompany.digital_acess_project.platform.AuxiliarLinux.disponivelNoSistema()
                 && com.mycompany.digital_acess_project.platform.AuxiliarLinux.sessaoWayland()) {
-            detalhes += "<br>Wayland: suporte parcial. Use uma sessão X11 para assistência global.";
+            detalhes += "<br>Linux/WSLg: assistência global indisponível nesta sessão. Use Linux X11 ou a versão Windows.";
         }
         view.anunciarEstado(status, detalhes);
     }

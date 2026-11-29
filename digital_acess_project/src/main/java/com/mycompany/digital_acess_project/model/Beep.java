@@ -22,6 +22,7 @@ public class Beep {
     private double volume;
     private SourceDataLine linha;
     private long tentarApos;
+    private boolean falhaAudioInformada;
 
     public Beep(double volume) {
         setVolume(volume);
@@ -137,6 +138,8 @@ public class Beep {
             orientacao.reiniciar();
             byte[] silencio = new byte[FORMATO.getFrameSize()];
             linha.write(silencio, 0, silencio.length);
+            if (falhaAudioInformada) System.err.println("Saída de áudio recuperada.");
+            falhaAudioInformada = false;
             return true;
         } catch (LineUnavailableException | IllegalArgumentException e) {
             aguardarDispositivo(e);
@@ -147,7 +150,8 @@ public class Beep {
     private void aguardarDispositivo(Exception e) {
         parar();
         tentarApos = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-        System.err.println("Saída de áudio indisponível: " + e.getMessage());
+        if (!falhaAudioInformada) System.err.println("Saída de áudio indisponível: " + e.getMessage());
+        falhaAudioInformada = true;
     }
 
     private boolean indisponivel() {

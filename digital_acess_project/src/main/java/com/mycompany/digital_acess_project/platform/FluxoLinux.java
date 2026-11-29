@@ -8,6 +8,7 @@ public final class FluxoLinux implements AutoCloseable {
     private boolean encerrado;
     public FluxoLinux(String modo, Consumer<String> consumidor) {
         if (!AuxiliarLinux.disponivelNoSistema()) return;
+        if (modo.equals("borda") && AuxiliarLinux.sessaoWayland()) return;
         Thread.startVirtualThread(() -> {
             try (var processo = new AuxiliarLinux(modo)) {
                 synchronized(this) { if(encerrado) return; auxiliar = processo; }

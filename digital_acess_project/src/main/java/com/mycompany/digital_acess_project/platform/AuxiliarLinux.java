@@ -31,7 +31,11 @@ public final class AuxiliarLinux implements AutoCloseable {
     }
 
     public static boolean sessaoWayland() {
-        return "wayland".equalsIgnoreCase(System.getenv("XDG_SESSION_TYPE"));
+        String sessao = System.getenv("ACESSIBILIDADE_SESSAO");
+        if (sessao != null) return !sessao.equals("x11");
+        if ("x11".equalsIgnoreCase(System.getenv("XDG_SESSION_TYPE"))) return false;
+        return "wayland".equalsIgnoreCase(System.getenv("XDG_SESSION_TYPE"))
+                || System.getenv("WAYLAND_DISPLAY") != null && !System.getenv("WAYLAND_DISPLAY").isBlank();
     }
 
     public synchronized void enviar(String linha) throws IOException {

@@ -158,7 +158,11 @@ class XInput:
 
 
 def main():
-    if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
+    session = os.environ.get('ACESSIBILIDADE_SESSAO')
+    if session is None:
+        session = ('x11' if os.environ.get('XDG_SESSION_TYPE', '').lower() == 'x11'
+                   else 'wayland' if os.environ.get('WAYLAND_DISPLAY') or os.environ.get('XDG_SESSION_TYPE') == 'wayland' else 'x11')
+    if session != 'x11':
         raise RuntimeError("Wayland não permite observar bordas globais; use uma sessão X11")
     import gi
     gi.require_version("Gdk", "3.0")

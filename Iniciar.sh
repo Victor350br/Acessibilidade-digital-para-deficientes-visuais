@@ -3,6 +3,33 @@ set -euo pipefail
 
 RAIZ_ASSISTENTE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
+classificar_sessao() {
+    if [[ "${XDG_SESSION_TYPE:-}" == x11 && -n "${DISPLAY:-}" ]]; then echo x11
+    elif [[ -n "${WSL_DISTRO_NAME:-}" && -n "${WAYLAND_DISPLAY:-}" ]]; then echo wslg
+    elif [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then echo wayland
+    elif [[ -n "${DISPLAY:-}" ]]; then echo x11
+    else echo sem-display; fi
+}
+
+preparar_sessao() {
+    export ACESSIBILIDADE_SESSAO=$(classificar_sessao)
+    if [[ "$ACESSIBILIDADE_SESSAO" == x11 ]]; then export GDK_BACKEND=x11; fi
+}
+
+preparar_audio() {
+    [[ -z "${ALSA_CONFIG_PATH:-}" ]] || return 0
+    if [[ -n "${ACESSIBILIDADE_ALSA_CONFIG:-}" ]]; then
+        [[ -f "$ACESSIBILIDADE_ALSA_CONFIG" ]] || { echo 'Arquivo ACESSIBILIDADE_ALSA_CONFIG não encontrado.' >&2; return 1; }
+        export ALSA_CONFIG_PATH="$ACESSIBILIDADE_ALSA_CONFIG"
+    elif [[ "$(classificar_sessao)" == wslg ]] && command -v pactl >/dev/null && pactl info >/dev/null 2>&1; then
+        if compgen -G '/usr/lib/*/alsa-lib/libasound_module_pcm_pulse.so' >/dev/null; then
+            export ALSA_CONFIG_PATH="$RAIZ_ASSISTENTE/scripts/alsa-pulse.conf"
+        else
+            echo 'Áudio WSLg: instale libasound2-plugins para disponibilizar a saída ao Java.' >&2
+        fi
+    fi
+}
+
 preparar_java() {
     local candidato executavel
     local -a candidatos=("${JAVA_HOME:-}")
@@ -31,10 +58,14 @@ preparar_maven() {
 }
 
 diagnostico_linux() {
+    preparar_sessao
+    preparar_audio
     printf 'Sessão: %s; DISPLAY=%s; WAYLAND_DISPLAY=%s\n' "${XDG_SESSION_TYPE:-não informada}" "${DISPLAY:-ausente}" "${WAYLAND_DISPLAY:-ausente}"
     if preparar_java; then printf 'JDK 21: %s\n' "$JAVA_HOME"; fi
     if command -v unzip >/dev/null; then echo 'Maven: unzip disponível'; else echo 'Maven: unzip ausente'; fi
-    if [[ "${XDG_SESSION_TYPE:-}" == wayland || -n "${WAYLAND_DISPLAY:-}" ]]; then
+    if [[ "$ACESSIBILIDADE_SESSAO" == wslg ]]; then
+        echo 'WSLg: aplicações Linux integradas ao Windows; assistência global ao desktop Windows indisponível. Use Iniciar.cmd no Windows.'
+    elif [[ "$ACESSIBILIDADE_SESSAO" == wayland ]]; then
         echo 'WAYLAND: suporte parcial. Mouse, bordas e atalho globais de aplicativos Wayland nativos NÃO são suportados. XWayland não amplia essa cobertura.'
     elif [[ -z "${DISPLAY:-}" ]]; then
         echo 'SEM DISPLAY: a interface e os recursos globais precisam de uma sessão gráfica.'
@@ -102,16 +133,17 @@ iniciar_linux() {
     local modo=${1:-}
     case "$modo" in
         --diagnostico) diagnostico_linux; return ;;
-        --help|-h) echo 'Uso: bash Iniciar.sh [--diagnostico | --testes]'; return ;;
-        ''|--testes) ;;
+        --help|-h) echo 'Uso: bash Iniciar.sh [--diagnostico | --testes | --banco-descartavel]'; return ;;
+        ''|--testes|--banco-descartavel) ;;
         *) echo "Opção desconhecida: $modo" >&2; return 2 ;;
     esac
     [[ $# -le 1 ]] || { echo 'Passe apenas uma opção.' >&2; return 2; }
     preparar_maven
-    # Opção explícita por processo; nunca escreve ~/.asoundrc nem altera configuração existente.
-    if [[ -n "${ACESSIBILIDADE_ALSA_CONFIG:-}" && -z "${ALSA_CONFIG_PATH:-}" ]]; then
-        [[ -f "$ACESSIBILIDADE_ALSA_CONFIG" ]] || { echo 'Arquivo ACESSIBILIDADE_ALSA_CONFIG não encontrado.' >&2; return 1; }
-        export ALSA_CONFIG_PATH="$ACESSIBILIDADE_ALSA_CONFIG"
+    preparar_sessao
+    preparar_audio
+    if [[ "$modo" == --banco-descartavel ]]; then
+        bash "$RAIZ_ASSISTENTE/scripts/banco-descartavel.sh" --aplicacao
+        return
     fi
     if [[ "$modo" == --testes ]]; then
         cd -- "$RAIZ_ASSISTENTE/digital_acess_project"

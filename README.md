@@ -38,6 +38,8 @@ cd digital_acess_project
 
 Na raiz do projeto, execute `bash Iniciar.sh --diagnostico` para conferir as capacidades disponíveis e `bash Iniciar.sh` para abrir. Requer JDK 21, `unzip` e as dependências de acessibilidade e áudio descritas no [guia Linux](docs/linux.md).
 
+No WSLg, o iniciador prepara a ponte de áudio automaticamente, preservando configurações explícitas. Use `bash Iniciar.sh --banco-descartavel` para abrir com PostgreSQL temporário (requer servidor PostgreSQL 17+ instalado no Linux). Os dados desse modo são descartados ao encerrar.
+
 Use X11 para os recursos globais. Em Wayland nativo, mouse, bordas e atalho globais não são suportados; XWayland/WSLg não garantem essa cobertura. Para testes com PostgreSQL 17 ou posterior, execute `bash scripts/banco-descartavel.sh --testes`; use `--aplicacao` para abrir com uma base temporária. `--testes` inclui as suítes Java e Python no Linux. O guia inclui dependências Ubuntu, Orca, diagnóstico, áudio e limites de validação.
 
 Use fones estéreo para perceber a posição horizontal. No Windows, o reconhecimento de elementos externos depende das informações de acessibilidade fornecidas pelo aplicativo sob o ponteiro. No Linux, use uma sessão X11 para operar o rastreamento e o atalho global.

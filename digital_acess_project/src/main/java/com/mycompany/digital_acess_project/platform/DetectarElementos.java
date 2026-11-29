@@ -56,6 +56,7 @@ public final class DetectarElementos implements AutoCloseable {
     }
 
     private ElementoDetectado detectarLinux(Point ponto) throws InterruptedException {
+        if (AuxiliarLinux.sessaoWayland()) return null;
         try {
             if (auxiliarLinux == null) {
                 if (tentarNovamente != 0 && System.nanoTime() - tentarNovamente < 0) return null;

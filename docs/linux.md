@@ -7,6 +7,7 @@ Requer Bash, **JDK 21 completo**, `unzip` e uma sessão gráfica. Execute os com
 ```bash
 bash Iniciar.sh --diagnostico
 bash Iniciar.sh
+bash Iniciar.sh --banco-descartavel
 ```
 
 ## Dependências no Ubuntu
@@ -57,6 +58,18 @@ ACESSIBILIDADE_ALSA_CONFIG=/caminho/absoluto/alsa.conf bash Iniciar.sh
 ```
 
 Se `ALSA_CONFIG_PATH` já estiver definida, ela tem prioridade. O arquivo precisa ser válido para a instalação; não copie configurações WSLg para um desktop Linux sem conferir os dispositivos.
+
+### Inicialização automática no WSLg
+
+Sem configuração explícita de áudio, o iniciador detecta WSLg, verifica acesso ao servidor PulseAudio e o plugin ALSA/Pulse, e usa `scripts/alsa-pulse.conf` apenas no processo iniciado. Não cria nem altera `~/.asoundrc`. Se faltar o plugin, orienta instalar `libasound2-plugins`. Essa adaptação é específica do WSLg; em um desktop Linux comum a configuração de áudio existente é preservada.
+
+O iniciador exporta a sessão classificada para Java e auxiliares Python. X11 explicitamente declarado tem prioridade sobre variáveis Wayland herdadas. WSLg e Wayland não iniciam consultas de posição externas nem o observador de bordas, que não podem fornecer assistência global confiável nesses ambientes. A identificação dos controles da própria janela continua disponível. A interface informa a limitação, e a fala do leitor continua sendo monitorada pelo servidor de áudio.
+
+Falhas persistentes do dispositivo de áudio são informadas uma vez, com novas tentativas de recuperação em segundo plano. Quando o dispositivo volta, há uma mensagem de recuperação; não se repete a mesma falha a cada segundo.
+
+Para experimentar a aplicação com persistência temporária no Ubuntu, instale o PostgreSQL 17+ e execute `bash Iniciar.sh --banco-descartavel`. O script encontra a instalação Linux, cria o banco e o encerra/remove ao sair. Os dados dessa modalidade não são mantidos entre execuções. `bash Iniciar.sh` preserva o modo normal: usa `DB_URL`/configuração existente e, se o banco não responder, informa que as preferências valem somente na sessão. Não redireciona automaticamente para outra instância ou porta.
+
+Na correção de inicialização, o teste real sem variáveis ALSA pré-configuradas encontrou um mixer estéreo e abriu PCM 44100 Hz/16 bits/2 canais. A aplicação permaneceu aberta por 15 segundos sem os erros repetidos do áudio nem consultas de borda no WSLg. A suíte Linux passou em 22 testes Java aplicáveis (5 exclusivos do Windows ignorados) e 30 testes Python, incluindo as integrações opcionais.
 
 ## Banco e testes descartáveis
 
