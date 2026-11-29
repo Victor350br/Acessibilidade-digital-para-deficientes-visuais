@@ -23,6 +23,7 @@
 hs_err_pid*
 replay_pid*
 target/
+.agents/
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json

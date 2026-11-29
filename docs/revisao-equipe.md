@@ -8,10 +8,10 @@ Em um clone do repositório, com as alterações pessoais já salvas, execute:
 
 ```powershell
 git fetch origin
-git switch --track origin/codex/reestruturacao-acessibilidade-revisao
+git switch --track origin/feature/reestruturacao-acessibilidade
 ```
 
-Se a branch já existir localmente, use `git switch codex/reestruturacao-acessibilidade-revisao` e `git pull --ff-only`.
+Se a branch já existir localmente, use `git switch feature/reestruturacao-acessibilidade` e `git pull --ff-only`.
 
 ## Preparar e executar
 
