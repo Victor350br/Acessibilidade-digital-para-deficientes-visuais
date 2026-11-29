@@ -23,6 +23,8 @@
 hs_err_pid*
 replay_pid*
 target/
+__pycache__/
+*.pyc
 .agents/
 .vscode/*
 !.vscode/settings.json

@@ -16,7 +16,7 @@ public final class Instrucoes {
                 + "Use Tab e Shift Tab para navegar, Espaço para marcar opções e as setas para ajustar o volume. "
                 + "Alt O seleciona orientação e Alt E seleciona identificação.\n\n"
                 + "Ctrl Alt " + letra + " pausa ou retoma a assistência. Configurar atalho permite trocar a letra.\n\n"
-                + "O NVDA ou JAWS lê os textos e controles. Os sons dão prioridade à fala reconhecida do leitor. "
+                + "O NVDA, JAWS ou Orca lê os textos e controles. Os sons dão prioridade à fala reconhecida do leitor. "
                 + "A identificação depende das informações fornecidas pelo aplicativo sob o mouse.\n\n"
                 + "Durante esta ajuda, os sons de navegação ficam pausados. Pressione Escape para voltar às suas escolhas. "
                 + "F1 na janela principal abre estas instruções novamente.";

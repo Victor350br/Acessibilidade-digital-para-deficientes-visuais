@@ -28,6 +28,7 @@ public final class AtalhoSistema implements AutoCloseable, NativeKeyListener {
     }
 
     public Resultado registrar(String novaLetra) {
+        if (AuxiliarLinux.disponivelNoSistema() && AuxiliarLinux.sessaoWayland()) return Resultado.INDISPONIVEL;
         if (!AuxiliarWindows.disponivelNoSistema()) {
             try {
                 if (!hookRegistrado) {

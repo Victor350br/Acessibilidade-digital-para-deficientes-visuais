@@ -214,6 +214,10 @@ public class AcessibilidadeController {
         } else if (!bancoDisponivel || erroConfiguracao || erroAtalho) {
             detalhes += "<br>As alterações valem até fechar o programa.";
         }
+        if (com.mycompany.digital_acess_project.platform.AuxiliarLinux.disponivelNoSistema()
+                && com.mycompany.digital_acess_project.platform.AuxiliarLinux.sessaoWayland()) {
+            detalhes += "<br>Wayland: suporte parcial. Use uma sessão X11 para assistência global.";
+        }
         view.anunciarEstado(status, detalhes);
     }
 

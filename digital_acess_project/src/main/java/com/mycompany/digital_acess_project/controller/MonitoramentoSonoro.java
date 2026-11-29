@@ -7,6 +7,7 @@ import com.mycompany.digital_acess_project.model.PosicaoMouse;
 import com.mycompany.digital_acess_project.platform.DetectarElementos;
 import com.mycompany.digital_acess_project.platform.ExtremidadeWindows;
 import com.mycompany.digital_acess_project.platform.FluxoWindows;
+import com.mycompany.digital_acess_project.platform.FluxoLinux;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.Window;
@@ -49,6 +50,8 @@ final class MonitoramentoSonoro implements AutoCloseable {
     private long ultimoMovimentoParaFora;
     private final ExtremidadeWindows extremidade;
     private final FluxoWindows prioridadeFala;
+    private final FluxoLinux extremidadeLinux;
+    private final FluxoLinux falaLinux;
     private volatile boolean leitorFalando;
     private boolean interrompidoPelaFala;
 
@@ -59,6 +62,13 @@ final class MonitoramentoSonoro implements AutoCloseable {
         extremidade = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).startsWith("windows")
                 ? new ExtremidadeWindows(this::solicitarLimite) : null;
         prioridadeFala = new FluxoWindows("fala", linha -> {
+            if ("FALA".equals(linha)) leitorFalando = true;
+            if ("SILENCIO".equals(linha) || "ENCERRADO".equals(linha)) leitorFalando = false;
+        });
+        extremidadeLinux = new FluxoLinux("borda", linha -> {
+            if ("LIMITE".equals(linha)) solicitarLimite();
+        });
+        falaLinux = new FluxoLinux("fala", linha -> {
             if ("FALA".equals(linha)) leitorFalando = true;
             if ("SILENCIO".equals(linha) || "ENCERRADO".equals(linha)) leitorFalando = false;
         });
@@ -229,6 +239,8 @@ final class MonitoramentoSonoro implements AutoCloseable {
         atualizar(false, false, 0);
         if (extremidade != null) extremidade.close();
         prioridadeFala.close();
+        extremidadeLinux.close();
+        falaLinux.close();
         audio.execute(beep::parar);
         audio.shutdown();
         elementos.execute(detector::close);

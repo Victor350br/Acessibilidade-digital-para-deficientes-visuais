@@ -1,0 +1,3 @@
+*.sh text eol=lf
+digital_acess_project/mvnw text eol=lf
+*.cmd text eol=crlf

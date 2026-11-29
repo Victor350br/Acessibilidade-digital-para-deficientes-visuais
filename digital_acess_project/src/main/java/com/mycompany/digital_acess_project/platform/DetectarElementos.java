@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities;
 public final class DetectarElementos implements AutoCloseable {
     private final Window janelaPrincipal;
     private AuxiliarWindows auxiliar;
+    private AuxiliarLinux auxiliarLinux;
     private long tentarNovamente;
 
     public DetectarElementos(Window janelaPrincipal) {
@@ -24,6 +25,12 @@ public final class DetectarElementos implements AutoCloseable {
     }
 
     public ElementoDetectado detectar(Point ponto) throws InterruptedException {
+        if (AuxiliarLinux.disponivelNoSistema()) {
+            // Swing exposes our own controls even without the optional Java ATK bridge.
+            ElementoDetectado proprio = detectarSwing(ponto, true);
+            if (proprio != null) return proprio;
+            return detectarLinux(ponto);
+        }
         if (!AuxiliarWindows.disponivelNoSistema()) {
             return detectarSwing(ponto, true);
         }
@@ -40,18 +47,41 @@ public final class DetectarElementos implements AutoCloseable {
             if ("SWING".equals(resposta)) {
                 return detectarSwing(ponto, false);
             }
-            String[] metadados = resposta.split("\t", -1);
-            String[] dados = metadados[0].split(" ", 2);
-            if (dados.length != 2) return null;
-            String nome = metadados.length > 1 ? new String(java.util.Base64.getDecoder().decode(metadados[1]),
-                    java.nio.charset.StandardCharsets.UTF_8) : "";
-            String papel = metadados.length > 2 ? metadados[2] : "";
-            return new ElementoDetectado(Tipo.valueOf(dados[0]), dados[1], nome, papel, true);
-        } catch (IOException e) {
+            return interpretar(resposta);
+        } catch (IOException | IllegalArgumentException e) {
             close();
             tentarNovamente = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
             return detectarSwing(ponto, true);
         }
+    }
+
+    private ElementoDetectado detectarLinux(Point ponto) throws InterruptedException {
+        try {
+            if (auxiliarLinux == null) {
+                if (tentarNovamente != 0 && System.nanoTime() - tentarNovamente < 0) return null;
+                auxiliarLinux = new AuxiliarLinux("elementos");
+            }
+            String resposta = auxiliarLinux.consultar(ponto.x + " " + ponto.y);
+            if (resposta == null) throw new IOException("Auxiliar AT-SPI encerrado.");
+            var ponteiro = MouseInfo.getPointerInfo();
+            if (ponteiro == null || !ponto.equals(ponteiro.getLocation())) return null;
+            return interpretar(resposta);
+        } catch (IOException | IllegalArgumentException e) {
+            close();
+            tentarNovamente = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            System.err.println("Detecção AT-SPI indisponível: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private ElementoDetectado interpretar(String resposta) {
+        String[] metadados = resposta.split("\t", -1);
+        String[] dados = metadados[0].split(" ", 2);
+        if (dados.length != 2) return null;
+        String nome = metadados.length > 1 ? new String(java.util.Base64.getDecoder().decode(metadados[1]),
+                java.nio.charset.StandardCharsets.UTF_8) : "";
+        String papel = metadados.length > 2 ? metadados[2] : "";
+        return new ElementoDetectado(Tipo.valueOf(dados[0]), dados[1], nome, papel, true);
     }
 
     private ElementoDetectado detectarSwing(Point ponto, boolean somenteJanelaAtiva)
@@ -103,6 +133,10 @@ public final class DetectarElementos implements AutoCloseable {
 
     @Override
     public void close() {
+        if (auxiliarLinux != null) {
+            auxiliarLinux.close();
+            auxiliarLinux = null;
+        }
         if (auxiliar != null) {
             auxiliar.close();
             auxiliar = null;
