@@ -7,14 +7,132 @@
     <packaging>jar</packaging>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <maven.compiler.release>21</maven.compiler.release>
         <exec.mainClass>com.mycompany.digital_acess_project.Digital_acess_project</exec.mainClass>
     </properties>
     <dependencies>
         <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <version>4.13.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.14</version>
         </dependency>
+        <dependency>
+            <groupId>com.github.kwhat</groupId>
+            <artifactId>jnativehook</artifactId>
+            <version>2.2.2</version>
+        </dependency>
     </dependencies>
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <includes>
+                    <include>audio/kemar.bin</include>
+                    <include>linux/*.py</include>
+                </includes>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>default-cli</id>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments>
+                                <argument>-classpath</argument>
+                                <classpath/>
+                                <argument>${exec.mainClass}</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <profile>
+            <id>ponte-acessibilidade-linux</id>
+            <properties><java.atk.wrapper>/usr/share/java/java-atk-wrapper.jar</java.atk.wrapper></properties>
+            <dependencies><dependency>
+                <groupId>org.gnome</groupId><artifactId>java-atk-wrapper</artifactId><version>system</version>
+                <scope>system</scope><systemPath>${java.atk.wrapper}</systemPath>
+            </dependency></dependencies>
+            <build><plugins><plugin>
+                <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+                <executions><execution><id>default-cli</id><configuration>
+                    <classpathScope>compile</classpathScope>
+                    <arguments>
+                        <argument>-Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper</argument>
+                        <argument>-classpath</argument><classpath/>
+                        <argument>${exec.mainClass}</argument>
+                    </arguments>
+                </configuration></execution></executions>
+            </plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>testes-linux</id>
+            <activation><os><name>Linux</name></os></activation>
+            <build><plugins><plugin>
+                <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+                <executions><execution>
+                    <id>verificar-auxiliares-linux</id><phase>test</phase><goals><goal>exec</goal></goals>
+                    <configuration><executable>/usr/bin/python3</executable><arguments>
+                        <argument>-m</argument><argument>unittest</argument><argument>discover</argument>
+                        <argument>-s</argument><argument>src/test/linux</argument><argument>-p</argument><argument>test_*.py</argument>
+                    </arguments></configuration>
+                </execution></executions>
+            </plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>integracao-windows</id>
+            <activation>
+                <os><family>Windows</family></os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>compilar-auxiliar-windows</id>
+                                <phase>generate-resources</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>powershell.exe</executable>
+                                    <arguments>
+                                        <argument>-NoProfile</argument>
+                                        <argument>-NonInteractive</argument>
+                                        <argument>-ExecutionPolicy</argument>
+                                        <argument>Bypass</argument>
+                                        <argument>-File</argument>
+                                        <argument>${project.basedir}/src/main/windows/compilar.ps1</argument>
+                                        <argument>${project.build.outputDirectory}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

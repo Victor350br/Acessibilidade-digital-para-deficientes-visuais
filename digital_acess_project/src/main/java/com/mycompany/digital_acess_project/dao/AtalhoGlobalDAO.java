@@ -13,6 +13,25 @@ import java.util.List;
 /** Operacoes de persistencia para a tabela atalho_global. */
 public class AtalhoGlobalDAO {
 
+    public AtalhoGlobal buscarAssistencia(int idConfiguracao) throws SQLException {
+        return listarPorConfiguracao(idConfiguracao).stream()
+                .filter(atalho -> AtalhoGlobal.ACAO_ASSISTENCIA.equals(atalho.getAcao()))
+                .findFirst().orElse(null);
+    }
+
+    public void salvarAssistencia(int idConfiguracao, String letra) throws SQLException {
+        AtalhoGlobal atalho = buscarAssistencia(idConfiguracao);
+        if (atalho == null) {
+            inserir(new AtalhoGlobal(idConfiguracao, AtalhoGlobal.ACAO_ASSISTENCIA, "CTRL+ALT", letra));
+        } else {
+            atalho.setTeclaModificadora("CTRL+ALT");
+            atalho.setTeclaAcao(letra);
+            if (!atualizar(atalho)) {
+                throw new SQLException("Atalho não encontrado para atualização.");
+            }
+        }
+    }
+
     public void inserir(AtalhoGlobal atalho) throws SQLException {
         String sql = "INSERT INTO atalho_global "
                 + "(id_configuracao, acao, tecla_modificadora, tecla_acao) "

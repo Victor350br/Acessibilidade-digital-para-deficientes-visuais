@@ -1,5 +1,4 @@
 {
-    "java.project.sourcePaths": [
-        "digital_acess_project/src/main/java"
-    ]
+    "java.autobuild.enabled": false,
+    "java.debug.settings.forceBuildBeforeLaunch": false
 }

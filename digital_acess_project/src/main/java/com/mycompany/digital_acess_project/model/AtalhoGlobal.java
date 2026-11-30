@@ -3,6 +3,16 @@ package com.mycompany.digital_acess_project.model;
 /** Representa uma linha da tabela atalho_global. */
 public class AtalhoGlobal {
 
+    public static final String ACAO_ASSISTENCIA = "alternar_assistencia";
+
+    public static String normalizarLetra(String entrada) {
+        String letra = entrada == null ? "" : entrada.strip();
+        if (!letra.matches("[A-Za-z]")) {
+            throw new IllegalArgumentException("Informe uma única letra de A a Z.");
+        }
+        return letra.toUpperCase(java.util.Locale.ROOT);
+    }
+
     private int idAtalho;
     private int idConfiguracao;
     private String acao;

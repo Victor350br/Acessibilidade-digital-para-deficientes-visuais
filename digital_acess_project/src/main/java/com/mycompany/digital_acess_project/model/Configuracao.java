@@ -11,6 +11,7 @@ public class Configuracao {
     private int volumeVoz;
     private boolean rastreadorAtivo;
     private boolean emissaoSonora;
+    private boolean pausada;
 
     public Configuracao() {
         this(50, 50, true, true);
@@ -65,6 +66,31 @@ public class Configuracao {
 
     public void setEmissaoSonora(boolean emissaoSonora) {
         this.emissaoSonora = emissaoSonora;
+    }
+
+    public boolean isAssistenciaAtiva() {
+        return !pausada && (rastreadorAtivo || emissaoSonora);
+    }
+
+    public boolean isOrientacaoAtiva() { return !pausada && rastreadorAtivo; }
+    public boolean isIdentificacaoAtiva() { return !pausada && emissaoSonora; }
+
+    public boolean alternarAssistencia() {
+        if (!rastreadorAtivo && !emissaoSonora) {
+            rastreadorAtivo = true;
+            emissaoSonora = true;
+            pausada = false;
+        } else {
+            pausada = !pausada;
+        }
+        return isAssistenciaAtiva();
+    }
+
+    public Configuracao copiar() {
+        Configuracao copia = new Configuracao(volumeBeep, volumeVoz, rastreadorAtivo, emissaoSonora);
+        copia.setIdConfiguracao(idConfiguracao);
+        copia.pausada = pausada;
+        return copia;
     }
 
     private static void validarVolume(int volume, String campo) {
